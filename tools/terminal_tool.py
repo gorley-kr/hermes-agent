@@ -160,6 +160,13 @@ def _docker_has_host_access(config: dict[str, Any]) -> bool:
     # is not (a backend launched under /root has no config host_cwd): never assume an empty sandbox.
     if config.get("docker_mount_cwd_to_workspace"):
         return True
+    # A Windows drive-path cwd is set by _resolve_config_cwd even with the mount flag
+    # off, and the backend still binds it (DockerEnvironment._mount_args decides on the
+    # path shape, not the flag), so the guard predicate must agree or destructive
+    # commands against the mounted cwd skip the approval prompt.
+    host_cwd = config.get("host_cwd")
+    if host_cwd and _is_windows_drive_path(str(host_cwd)):
+        return True
     return any(_docker_volume_uses_host_path(vol) for vol in config.get("docker_volumes", []))
 
 
